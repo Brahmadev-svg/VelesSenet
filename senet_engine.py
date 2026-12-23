@@ -166,3 +166,27 @@ class SenetGame:
             if sc > best_score:
                 best, best_score = (src, dst), sc
         return best
+
+    def to_dict(self, note=""):
+        return {
+            "board": list(self.board),
+            "out": {"1": self.out[1], "2": self.out[2]},
+            "turn": self.turn,
+            "sticks": list(self.sticks),
+            "roll_val": self.roll_val,
+            "extra_turn": self.extra_turn,
+            "winner": self.winner,
+            "note": note or self.last_note,
+        }
+
+    def from_dict(self, d):
+        self.board = list(d.get("board", self.board))
+        o = d.get("out", {})
+        self.out = {1: int(o.get("1", 0)), 2: int(o.get("2", 0))}
+        self.turn = int(d.get("turn", 1))
+        self.sticks = list(d.get("sticks", [1, 0, 1, 0]))
+        self.roll_val = d.get("roll_val", None)
+        self.extra_turn = bool(d.get("extra_turn", False))
+        self.winner = int(d.get("winner", 0))
+        if d.get("note"):
+            self.last_note = d["note"]

@@ -11,7 +11,9 @@ from kivy.uix.image import Image as KivyImage
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
 from senet_engine import SenetGame, SPECIAL_CELLS
+from net_room import TeremRoom
 
 Window.clearcolor = (0.11, 0.08, 0.06, 1)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +54,7 @@ class VelesSenetApp(App):
     def build(self):
         self.title = "Пряжа Судьбы: Велес и Макошь"
         self.game, self.selected_src, self.cells = SenetGame(vs_ai=True), None, {}
+        self.play_mode, self.net_room, self.net_side = 'ai', None, 1
         root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
         top = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         if os.path.exists(EMBLEM_PATH):
@@ -92,42 +95,97 @@ class VelesSenetApp(App):
         self.refresh_ui()
         return root
 
+    def _close_net(self):
+        if self.net_room:
+            self.net_room.close()
+            self.net_room = None
+
+    def _net_sync(self, note=""):
+        if self.play_mode == "net" and self.net_room:
+            self.net_room.send_state(self.game.to_dict(note or self.lbl_msg.text))
+
+    def _on_net_state(self, st, sender_side):
+        def _apply(dt):
+            self.game.from_dict(st)
+            self.selected_src = None
+            self.lbl_msg.text = st.get("note", self.game.last_note)
+            self.refresh_ui()
+        Clock.schedule_once(_apply, 0)
+
+    def _on_net_status(self, text):
+        Clock.schedule_once(lambda dt: setattr(self.lbl_msg, "text", text), 0)
+
+    def _can_act(self):
+        if self.game.winner: return False
+        if self.play_mode == "ai" and self.game.turn == 2: return False
+        if self.play_mode == "net" and self.game.turn != self.net_side: return False
+        return True
+
     def toggle_mode(self):
-        self.game.vs_ai = not self.game.vs_ai
-        self.btn_mode.text = "С Макошью (ИИ)" if self.game.vs_ai else "На двоих"
-        self.new_game()
+        if self.play_mode == "ai":
+            self._close_net(); self.play_mode = "local"; self.game.vs_ai = False
+            self.btn_mode.text = "На двоих"; self.new_game()
+        elif self.play_mode == "local":
+            self.open_net_dialog()
+        else:
+            self._close_net(); self.play_mode = "ai"; self.game.vs_ai = True
+            self.btn_mode.text = "С Макошью (ИИ)"; self.new_game()
+
+    def open_net_dialog(self):
+        box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
+        info = Label(text="Введи общее имя терема и выбери свою сторону:", font_name=FONT_MAIN, font_size=dp(12), color=PARCHMENT, size_hint_y=None, height=dp(36))
+        inp = TextInput(text="Лада777", multiline=False, font_name=FONT_MAIN, font_size=dp(15), size_hint_y=None, height=dp(42))
+        row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        b1 = Button(text="Ψ Велес (1-й)", font_name=FONT_MAIN, font_size=dp(12), background_normal="", background_color=(0.64,0.34,0.14,1), color=GOLD)
+        b2 = Button(text="✡ Макошь (2-й)", font_name=FONT_MAIN, font_size=dp(12), background_normal="", background_color=(0.16,0.38,0.48,1), color=AZURE)
+        row.add_widget(b1); row.add_widget(b2)
+        box.add_widget(info); box.add_widget(inp); box.add_widget(row)
+        pop = Popup(title="По Сети ✦ — Сетевой Терем", title_font=FONT_MAIN, content=box, size_hint=(0.90, 0.42))
+        def _join(side):
+            rname = (inp.text or "Лада777").strip()
+            pop.dismiss()
+            self._close_net()
+            self.play_mode = "net"; self.game.vs_ai = False; self.net_side = side
+            self.btn_mode.text = f"По Сети ✦ ({'Ψ' if side==1 else '✡'})"
+            self.game.reset(); self.selected_src = None; self.refresh_ui()
+            self.net_room = TeremRoom(rname, side, self._on_net_state, self._on_net_status)
+        b1.bind(on_release=lambda *a: _join(1))
+        b2.bind(on_release=lambda *a: _join(2))
+        pop.open()
 
     def new_game(self):
         self.game.reset(); self.selected_src = None; self.lbl_msg.text = self.game.last_note; self.refresh_ui()
+        self._net_sync(self.game.last_note)
 
     def do_throw(self):
-        if self.game.winner or self.game.roll_val is not None or (self.game.vs_ai and self.game.turn == 2): return
+        if self.game.roll_val is not None or not self._can_act(): return
         val = self.game.throw_sticks()
         pmsg = self.game.pass_turn_if_stuck()
         if pmsg:
-            self.lbl_msg.text = pmsg; self.selected_src = None; self.refresh_ui()
-            if self.game.vs_ai and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
+            self.lbl_msg.text = pmsg; self.selected_src = None; self.refresh_ui(); self._net_sync(pmsg)
+            if self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
             return
-        self.lbl_msg.text = f"Выпало {val}! Коснись своей подсвеченной фишки."; self.refresh_ui()
+        msg = f"Выпало {val}! Коснись своей подсвеченной фишки."
+        self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
 
     def on_cell_tap(self, num):
-        if self.game.winner or self.game.roll_val is None or (self.game.vs_ai and self.game.turn == 2): return
+        if self.game.roll_val is None or not self._can_act(): return
         moves = self.game.valid_moves()
         if num in {m[0] for m in moves}:
             self.selected_src = num
             dests = [d for s, d in moves if s == num]
             if len(dests) == 1 and dests[0] == 31:
                 ok, msg = self.game.make_move(num, 31)
-                self.selected_src = None; self.lbl_msg.text = msg; self.refresh_ui()
-                if ok and self.game.vs_ai and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
+                self.selected_src = None; self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
+                if ok and self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
                 return
             self.lbl_msg.text = f"Верста {num} выбрана -> шагай на зелёную клетку."; self.refresh_ui(); return
         if self.selected_src is not None:
             for s, d in moves:
                 if s == self.selected_src and (d == num or (d == 31 and num == 30)):
                     ok, msg = self.game.make_move(s, d)
-                    self.selected_src = None; self.lbl_msg.text = msg; self.refresh_ui()
-                    if ok and self.game.vs_ai and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
+                    self.selected_src = None; self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
+                    if ok and self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
                     return
 
     def ai_step(self):
