@@ -241,7 +241,7 @@ class VelesSenetApp(App):
         sc = ScrollView()
         lbl = Label(text=txt, font_name=FONT_MAIN, font_size=dp(12.2), color=PARCHMENT, size_hint=(1, None), halign="left", valign="top")
         lbl.bind(width=lambda inst, w: setattr(inst, "text_size", (max(dp(140), w - dp(16)), None)))
-        lbl.bind(texture_size=lambda inst, ts: setattr(inst, "height", ts + dp(10)))
+        lbl.bind(texture_size=lambda inst, ts: setattr(inst, "height", ts[1] + dp(10)))
         sc.add_widget(lbl)
         btn = Button(text="Понятно ✦", font_name=FONT_MAIN, size_hint_y=None, height=dp(42), background_normal="", background_color=(0.24,0.52,0.34,1), color=PARCHMENT)
         box.add_widget(sc); box.add_widget(btn)
