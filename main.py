@@ -5,6 +5,8 @@ from kivy.core.window import Window
 from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
+from kivy.core.image import Image as CoreImage
+from kivy.graphics import Rectangle
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.image import Image as KivyImage
@@ -19,13 +21,14 @@ Window.clearcolor = (0.11, 0.08, 0.06, 1)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FONT_MAIN = os.path.join(BASE_DIR, "DejaVuSans.ttf") if os.path.exists(os.path.join(BASE_DIR, "DejaVuSans.ttf")) else "Roboto"
 EMBLEM_PATH = os.path.join(BASE_DIR, "emblem.png")
+BORDER_PATH = os.path.join(BASE_DIR, "border.png")
 
 GOLD, AZURE, PARCHMENT = (0.98, 0.80, 0.34, 1), (0.45, 0.88, 0.98, 1), (0.96, 0.91, 0.82, 1)
 WOOD_CELL, WOOD_SPEC = (0.24, 0.17, 0.12, 1), (0.36, 0.21, 0.13, 1)
 ARROWS = {
     1:"1↓",2:"2↓",3:"3↓",4:"4↓",5:"5↓",6:"6↓",7:"7↓",8:"8↓",9:"9↓",10:"10→",
     11:"11↑",12:"12↑",13:"13↑",14:"14↑",15:"15✡↑",16:"16↑",17:"17↑",18:"18↑",19:"19↑",20:"20→",
-    21:"21↓",22:"22↓",23:"23↓",24:"24↓",25:"25↓",26:"26ᛟ↓",27:"27ॐ↓",28:"28Ꙁ Явь",29:"29ꙋ Навь",30:"30Ѧ Правь"
+    21:"21↓",22:"22↓",23:"23↓",24:"24↓",25:"25↓",26:"26ᛟ↓",27:"27≈↓",28:"28Ꙁ Явь",29:"29ꙋ Навь",30:"30Ѧ Правь"
 }
 
 class CellButton(Button):
@@ -50,12 +53,37 @@ class CellButton(Button):
                 d = min(self.width, self.height) - dp(8)
                 Ellipse(pos=(self.center_x - d/2, self.center_y - d/2), size=(d, d))
 
+class BorderFrame(BoxLayout):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        with self.canvas.before:
+            Color(0.11, 0.08, 0.06, 1)
+            self.bg_r = Rectangle(pos=self.pos, size=self.size)
+            Color(1, 1, 1, 1)
+            self.tr, self.br, self.lr, self.rr = Rectangle(), Rectangle(), Rectangle(), Rectangle()
+        if os.path.exists(BORDER_PATH):
+            tex = CoreImage(BORDER_PATH).texture
+            w, h = tex.size
+            b = max(12, int(min(w, h) * 0.048))
+            self.tr.texture = tex.get_region(0, h - b, w, b)
+            self.br.texture = tex.get_region(0, 0, w, b)
+            self.lr.texture = tex.get_region(0, b, b, h - 2 * b)
+            self.rr.texture = tex.get_region(w - b, b, b, h - 2 * b)
+        self.bind(pos=self._uf, size=self._uf)
+    def _uf(self, *a):
+        self.bg_r.pos, self.bg_r.size = self.pos, self.size
+        bw, x, y, w, h = dp(11), self.x, self.y, self.width, self.height
+        self.tr.pos, self.tr.size = (x, y + h - bw), (w, bw)
+        self.br.pos, self.br.size = (x, y), (w, bw)
+        self.lr.pos, self.lr.size = (x, y + bw), (bw, max(0, h - 2 * bw))
+        self.rr.pos, self.rr.size = (x + w - bw, y + bw), (bw, max(0, h - 2 * bw))
+
 class VelesSenetApp(App):
     def build(self):
         self.title = "Пряжа Судьбы: Велес и Макошь"
         self.game, self.selected_src, self.cells = SenetGame(vs_ai=True), None, {}
         self.play_mode, self.net_room, self.net_side = 'ai', None, 1
-        root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
+        root = BorderFrame(orientation="vertical", padding=dp(14), spacing=dp(4))
         top = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         if os.path.exists(EMBLEM_PATH):
             top.add_widget(KivyImage(source=EMBLEM_PATH, size_hint_x=None, width=dp(42)))
@@ -80,7 +108,7 @@ class VelesSenetApp(App):
                 grid.add_widget(cb)
         root.add_widget(grid)
 
-        bot = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(122), spacing=dp(5))
+        bot = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(112), spacing=dp(4))
         srow = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         self.lbl_sticks = Label(text="Жребий: [ᚠ][•][ᛉ][•]", font_name=FONT_MAIN, font_size=dp(14), color=GOLD, size_hint_x=0.54)
         self.btn_throw = Button(text="✦ Бросить плашки", font_name=FONT_MAIN, font_size=dp(12.5), bold=True, background_normal="", background_color=(0.64,0.34,0.14,1), color=PARCHMENT, size_hint_x=0.46)
@@ -92,8 +120,21 @@ class VelesSenetApp(App):
         self.lbl_msg.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - dp(8), val[1])))
         bot.add_widget(self.lbl_msg)
         root.add_widget(bot)
+        self._win_shown = False
         self.refresh_ui()
         return root
+
+    def _check_victory_popup(self):
+        if not self.game.winner or getattr(self, "_win_shown", False): return
+        self._win_shown = True
+        wname = self.game.side_name(self.game.winner)
+        box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+        lbl = Label(text=f"☀ ПАРТИЯ ЗАВЕРШЕНА!\n\nПобедитель: {wname}\nВсе 5 фишек взошли в Белый Свет Ирия!\n\nСчёт — Велес: {self.game.out[1]}/5 | Макошь: {self.game.out[2]}/5", font_name=FONT_MAIN, font_size=dp(14), color=GOLD, halign="center", valign="middle")
+        lbl.bind(size=lambda inst, v: setattr(inst, "text_size", (v[0] - dp(8), v[1])))
+        btn = Button(text="✦ Сыграть новую партию", font_name=FONT_MAIN, font_size=dp(13), bold=True, size_hint_y=None, height=dp(44), background_normal="", background_color=(0.22,0.52,0.32,1), color=PARCHMENT)
+        pop = Popup(title="Итог Пряжи Судьбы", title_font=FONT_MAIN, content=box, size_hint=(0.88, 0.48), auto_dismiss=False)
+        btn.bind(on_release=lambda *a: (pop.dismiss(), self.new_game()))
+        box.add_widget(lbl); box.add_widget(btn); pop.open()
 
     def _close_net(self):
         if self.net_room:
@@ -154,7 +195,7 @@ class VelesSenetApp(App):
         pop.open()
 
     def new_game(self):
-        self.game.reset(); self.selected_src = None; self.lbl_msg.text = self.game.last_note; self.refresh_ui()
+        self._win_shown = False; self.game.reset(); self.selected_src = None; self.lbl_msg.text = self.game.last_note; self.refresh_ui()
         self._net_sync(self.game.last_note)
 
     def do_throw(self):
@@ -165,7 +206,7 @@ class VelesSenetApp(App):
             self.lbl_msg.text = pmsg; self.selected_src = None; self.refresh_ui(); self._net_sync(pmsg)
             if self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
             return
-        msg = f"Выпало {val}! Коснись своей подсвеченной фишки."
+        msg = f"Выпало {val}! Коснись своей зелёной фишки, чтобы сдвинуть на +{val}."
         self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
 
     def on_cell_tap(self, num):
@@ -179,7 +220,7 @@ class VelesSenetApp(App):
                 self.selected_src = None; self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
                 if ok and self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
                 return
-            self.lbl_msg.text = f"Верста {num} выбрана -> шагай на зелёную клетку."; self.refresh_ui(); return
+            d_hint = "Свет Прави (выход)" if dests[0]==31 else f"клетку {dests[0]}"; self.lbl_msg.text = f"Выбрана фишка {num} → нажми зелёную {d_hint}."; self.refresh_ui(); return
         if self.selected_src is not None:
             for s, d in moves:
                 if s == self.selected_src and (d == num or (d == 31 and num == 30)):
@@ -209,6 +250,8 @@ class VelesSenetApp(App):
         runes = ["ᚠ", "ᚱ", "ᛉ", "ᛟ"]
         vis = "".join(f"[{runes[i]}]" if g.sticks[i] else "[•]" for i in range(4))
         self.lbl_sticks.text = f"Жребий: {vis}{' = '+str(g.roll_val) if g.roll_val else ''}"
+        self.btn_throw.background_color = (0.72,0.38,0.12,1) if (g.roll_val is None and self._can_act()) else (0.30,0.24,0.20,1)
+        if g.roll_val is None and self._can_act() and not g.winner and "Победа" not in self.lbl_msg.text: self.lbl_msg.text = f"Ход: {g.side_name(g.turn)}. Нажми «✦ Бросить плашки»!"
         moves = g.valid_moves() if g.roll_val else []
         v_src, v_dst = {m[0] for m in moves}, {m[1] for m in moves if self.selected_src is None or m[0] == self.selected_src}
         for num, cb in self.cells.items():
@@ -218,7 +261,9 @@ class VelesSenetApp(App):
             else: cb.text, cb.color = tag, (0.82, 0.74, 0.62, 0.88)
             cb.is_selected = (num == self.selected_src)
             cb.is_highlight = (num in v_src and self.selected_src is None) or (num in v_dst and self.selected_src is not None) or (31 in v_dst and num == 30 and self.selected_src is not None)
+            if self.selected_src is not None and num in v_dst and occ == 0: cb.text = f"{tag}\n→ СЮДА"
             cb._redraw()
+        self._check_victory_popup()
 
     def show_rules(self):
         txt = (
