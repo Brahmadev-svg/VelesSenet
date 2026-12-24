@@ -208,7 +208,14 @@ class VelesSenetApp(App):
             self.lbl_msg.text = pmsg; self.selected_src = None; self.refresh_ui(); self._net_sync(pmsg)
             if self.play_mode == "ai" and self.game.turn == 2 and not self.game.winner: Clock.schedule_once(lambda dt: self.ai_step(), 0.9)
             return
-        msg = f"Выпало {val}! Коснись своей зелёной фишки, чтобы сдвинуть на +{val}."
+        sayings = {
+            1: "Помирать собрался — поле-то засей!",
+            2: "Грибник грибника зрит издалека да стороной обходит!",
+            3: "Старое помянешь — то ложкой по лбу, а забудешь… забывай!",
+            4: "От работы пони пухнут, ну а люди Духом тухнут!",
+            5: "У соседа за сортиром — малина всегда слаще!",
+        }
+        msg = f"Выпало {val}! {sayings[val]} (+{val})"
         self.lbl_msg.text = msg; self.refresh_ui(); self._net_sync(msg)
 
     def on_cell_tap(self, num):
