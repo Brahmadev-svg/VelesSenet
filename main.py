@@ -89,11 +89,13 @@ class VelesSenetApp(App):
             top.add_widget(KivyImage(source=EMBLEM_PATH, size_hint_x=None, width=dp(42)))
         self.btn_mode = Button(text="С Макошью (ИИ)", font_name=FONT_MAIN, font_size=dp(11.5), background_normal="", background_color=(0.22,0.44,0.31,1), color=PARCHMENT)
         self.btn_mode.bind(on_release=lambda *a: self.toggle_mode())
-        btn_rules = Button(text="Правила ✦", font_name=FONT_MAIN, font_size=dp(11.5), size_hint_x=0.31, background_normal="", background_color=(0.50,0.27,0.16,1), color=PARCHMENT)
+        btn_rules = Button(text="Правила ✦", font_name=FONT_MAIN, font_size=dp(10.5), size_hint_x=0.26, background_normal="", background_color=(0.50,0.27,0.16,1), color=PARCHMENT)
         btn_rules.bind(on_release=lambda *a: self.show_rules())
-        btn_new = Button(text="Заново", font_name=FONT_MAIN, font_size=dp(11.5), size_hint_x=0.25, background_normal="", background_color=(0.35,0.22,0.44,1), color=PARCHMENT)
+        btn_about = Button(text="Об авторе ♥", font_name=FONT_MAIN, font_size=dp(10.5), size_hint_x=0.27, background_normal="", background_color=(0.46,0.24,0.34,1), color=PARCHMENT)
+        btn_about.bind(on_release=lambda *a: self.show_about())
+        btn_new = Button(text="Заново", font_name=FONT_MAIN, font_size=dp(10.5), size_hint_x=0.21, background_normal="", background_color=(0.35,0.22,0.44,1), color=PARCHMENT)
         btn_new.bind(on_release=lambda *a: self.new_game())
-        for w in (self.btn_mode, btn_rules, btn_new): top.add_widget(w)
+        for w in (self.btn_mode, btn_rules, btn_about, btn_new): top.add_widget(w)
         root.add_widget(top)
 
         self.lbl_score = Label(text="", font_name=FONT_MAIN, font_size=dp(12.5), color=PARCHMENT, size_hint_y=None, height=dp(26))
@@ -274,8 +276,26 @@ class VelesSenetApp(App):
             cb._redraw()
         self._check_victory_popup()
 
+    def show_about(self):
+        lines = [
+            "♥ ОБ АВТОРЕ",
+            "",
+            "Автор: ДживанМукта Ата Брахмадев (Сергеев С.В.)",
+            "при поддержке Ебипетской Силушки.",
+            "",
+            "Поддержали бырам автора:",
+            "Карта Ozon Банка: 2204 3213 3862 7243",
+        ]
+        box = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(10))
+        lbl = Label(text="\n".join(lines), font_name=FONT_MAIN, font_size=dp(13), color=PARCHMENT, halign="center", valign="middle")
+        lbl.bind(size=lambda inst, v: setattr(inst, "text_size", (max(dp(140), v[0] - dp(12)), None)))
+        btn = Button(text="Благодарю ♥", font_name=FONT_MAIN, size_hint_y=None, height=dp(42), background_normal="", background_color=(0.24,0.52,0.34,1), color=PARCHMENT)
+        box.add_widget(lbl); box.add_widget(btn)
+        pop = Popup(title="Об авторе", title_font=FONT_MAIN, content=box, size_hint=(0.90, 0.50))
+        btn.bind(on_release=pop.dismiss); pop.open()
+
     def show_rules(self):
-        txt = '☀ СКАЗКА О ПРЯЖЕ СУДЬБЫ\n\nИграет Абсолютное Сознание — АС, т.е. — Ты! 👁️\nЖили-были две Силушки: Велес (Батюшка, Ψ) да Макошь (Матушка, ✡). У каждого — по 5 светлячков: Ты ведёшь их змейкой через 30 вёрст (1↓10 → 11↑20 → 21↓30) домой в Ирий — к Центральной Звезде ПраРода и праБабушке ВсЕлене Прекрасной.\n\n═══ КАК ИГРАТЬ ПО ШАГАМ ═══\n1. Жми «Бросить плашки» — выпадет от 1 до 5 шагов. Коли все 4 плашки легли точкой [•] — выпадает целых 5 шагов! А числа 1, 4 и 5 дарят ещё один бросок подряд.\n2. Коснись своего подсвеченного светлячка, а потом зелёной клетки.\n3. Коли вперёд пути нет, светлячок шагает назад на столько же вёрст, чтобы обходную тропку сыскать. Ход пропускается, только если совсем тесно.\n4. Кто первым проведёт всех 5 своих светлячков через 30-ю вёрсту в Свет Ирия — тот и завершил узор сказки!\n\n═══ ДОРОЖНЫЕ ХИТРОСТИ ═══\n• Рядом с родным (Оберег): 2 своих светлячка плечом к плечу берегут друг дружку — с места их не сдвинуть и местами не поменять.\n• Стена из троих: 3 своих светлячка подряд в одном ряду никому не перепрыгнуть.\n• Встреча на тропе: коли встал на одного светлячка другой Силушки, вы просто меняетесь местами — никто из сказки не выбывает!\n\n═══ ЗАВЕТНЫЕ КЛЕТКИ ═══\n• 15 — Родник Живой Воды: тихая полянка, тут светлячок под оберегом отдыхает.\n• 26 — Терем Лады: обязательный привал у Яги-проводницы, мимо не проскочишь. А коли выпало 5 шагов — прямо отсюда можно взлететь в Свет Ирия!\n• 27 — Река Смородина: быстрый поток уносит назад к Роднику (15) али на ближайшую свободную полянку.\n• 28 (Явь), 29 (Навь), 30 (Правь): порог Кощея — хранителя памяти и ступенек в небо! С 28-й хватит 3 и больше, с 29-й — 2 и больше, а с 30-й — любого броска.'
+        txt = '☀ СКАЗКА О ПРЯЖЕ СУДЬБЫ\n\nИграет Абсолютное Сознание — АС, т.е. — Ты! ♥\nЖили-были две Силушки: Велес (Батюшка, Ψ) да Макошь (Матушка, ✡). У каждого — по 5 светлячков: Ты ведёшь их змейкой через 30 вёрст (1↓10 → 11↑20 → 21↓30) домой в Ирий — к Центральной Звезде ПраРода и праБабушке ВсЕлене Прекрасной.\n\n═══ КАК ИГРАТЬ ПО ШАГАМ ═══\n1. Жми «Бросить плашки» — выпадет от 1 до 5 шагов. Коли все 4 плашки легли точкой [•] — выпадает целых 5 шагов! А числа 1, 4 и 5 дарят ещё один бросок подряд.\n2. Коснись своего подсвеченного светлячка, а потом зелёной клетки.\n3. Коли вперёд пути нет, светлячок шагает назад на столько же вёрст, чтобы обходную тропку сыскать. Ход пропускается, только если совсем тесно.\n4. Кто первым проведёт всех 5 своих светлячков через 30-ю вёрсту в Свет Ирия — тот и завершил узор сказки!\n\n═══ ДОРОЖНЫЕ ХИТРОСТИ ═══\n• Рядом с родным (Оберег): 2 своих светлячка плечом к плечу берегут друг дружку — с места их не сдвинуть и местами не поменять.\n• Стена из троих: 3 своих светлячка подряд в одном ряду никому не перепрыгнуть.\n• Встреча на тропе: коли встал на одного светлячка другой Силушки, вы просто меняетесь местами — никто из сказки не выбывает!\n\n═══ ЗАВЕТНЫЕ КЛЕТКИ ═══\n• 15 — Родник Живой Воды: тихая полянка, тут светлячок под оберегом отдыхает.\n• 26 — Терем Лады: обязательный привал у Яги-проводницы, мимо не проскочишь. А коли выпало 5 шагов — прямо отсюда можно взлететь в Свет Ирия!\n• 27 — Река Смородина: быстрый поток уносит назад к Роднику (15) али на ближайшую свободную полянку.\n• 28 (Явь), 29 (Навь), 30 (Правь): порог Кощея — хранителя памяти и ступенек в небо! С 28-й хватит 3 и больше, с 29-й — 2 и больше, а с 30-й — любого броска.'
         box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
         sc = ScrollView()
         lbl = Label(text=txt, font_name=FONT_MAIN, font_size=dp(12.2), color=PARCHMENT, size_hint=(1, None), halign="left", valign="top")
