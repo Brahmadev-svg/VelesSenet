@@ -77,10 +77,10 @@ class SenetGame:
             if self.has_wall_between(pos, target, opp):
                 continue
             # Вывод фишки за пределы 30 клетки
-            if target == 31:
+            if (pos in (28, 29, 30) and target >= 31) or (pos == 26 and target == 31):
                 moves.append((pos, 31))
                 continue
-            if target > 31:
+            if target >= 31:
                 continue
             occupant = self.board[target]
             if occupant == p:
@@ -88,6 +88,16 @@ class SenetGame:
             if occupant == opp and self.is_protected(target, opp):
                 continue
             moves.append((pos, target))
+        if not moves:
+            for pos in range(1, 31):
+                if self.board[pos] != p:
+                    continue
+                back = pos - st
+                if back < 1 or (pos > 26 and back < 26):
+                    continue
+                occ = self.board[back]
+                if occ == 0 or (occ == opp and not self.is_protected(back, opp)):
+                    moves.append((pos, back))
         return moves
 
     def make_move(self, src, dst):
@@ -103,9 +113,9 @@ class SenetGame:
             msg = f"✦ Фишка стороны {self.side_name(p)} взошла в Свет Прави! ({self.out[p]}/5)"
         elif dst == 27:
             # Река Смородина уносит на 15 (или ближайшую свободную назад)
-            safe = 15
-            while safe > 1 and self.board[safe] != 0:
-                safe -= 1
+            safe = next((i for i in range(15, 0, -1) if self.board[i] == 0), None)
+            if safe is None:
+                safe = next((i for i in range(16, 31) if self.board[i] == 0), src)
             self.board[safe] = p
             msg = f"☯ Река Смородина (27) унесла путника к Живой Воде (клетка {safe})!"
         else:

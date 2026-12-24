@@ -127,7 +127,7 @@ class VelesSenetApp(App):
     def _check_victory_popup(self):
         if not self.game.winner or getattr(self, "_win_shown", False): return
         self._win_shown = True
-        wname = self.game.side_name(self.game.winner)
+        wname = self.game.side_name(self.game.winner); lname = self.game.side_name(2 if self.game.winner == 1 else 1)
         box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
         lbl = Label(text=f"☀ ПАРТИЯ ЗАВЕРШЕНА!\n\nПобедитель: {wname}\nВсе 5 фишек взошли в Белый Свет Ирия!\n\nСчёт — Велес: {self.game.out[1]}/5 | Макошь: {self.game.out[2]}/5", font_name=FONT_MAIN, font_size=dp(14), color=GOLD, halign="center", valign="middle")
         lbl.bind(size=lambda inst, v: setattr(inst, "text_size", (v[0] - dp(8), v[1])))
@@ -148,6 +148,8 @@ class VelesSenetApp(App):
     def _on_net_state(self, st, sender_side):
         def _apply(dt):
             self.game.from_dict(st)
+            if not self.game.winner:
+                self._win_shown = False
             self.selected_src = None
             self.lbl_msg.text = st.get("note", self.game.last_note)
             self.refresh_ui()
@@ -188,7 +190,7 @@ class VelesSenetApp(App):
             self._close_net()
             self.play_mode = "net"; self.game.vs_ai = False; self.net_side = side
             self.btn_mode.text = f"По Сети ✦ ({'Ψ' if side==1 else '✡'})"
-            self.game.reset(); self.selected_src = None; self.refresh_ui()
+            self._win_shown = False; self.game.reset(); self.selected_src = None; self.refresh_ui()
             self.net_room = TeremRoom(rname, side, self._on_net_state, self._on_net_status)
         b1.bind(on_release=lambda *a: _join(1))
         b2.bind(on_release=lambda *a: _join(2))
